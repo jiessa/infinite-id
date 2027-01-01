@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: infiniteam-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: infiniteam
+      POSTGRES_PASSWORD: infiniteam_dev_password
+      POSTGRES_DB: infiniteam
+    ports:
+      - "5432:5432"
+    volumes:
+      - infiniteam_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infiniteam -d infiniteam"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  app:
+    build: .
+    container_name: infiniteam-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      APP_ORIGIN: http://localhost:4000
+      DATABASE_URL: postgresql://infiniteam:infiniteam_dev_password@db:5432/infiniteam?schema=public
+      SESSION_TTL_DAYS: 7
+      COOKIE_SECURE: "false"
+      SHIPPING_FLAT_RATE: 15000
+      CS_WHATSAPP: 6281234567890
+      SEED_DEMO_USERS: "true"
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_CLIENT_KEY: ${MIDTRANS_CLIENT_KEY:-}
+      MIDTRANS_SIGNATURE_SECRET_KEY: ${MIDTRANS_SIGNATURE_SECRET_KEY:-}
+      MIDTRANS_IS_PRODUCTION: "false"
+    ports:
+      - "4000:4000"
+    volumes:
+      - infiniteam_uploads:/app/web/uploads
+volumes:
+  infiniteam_pgdata:
+  infiniteam_uploads:
