@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { HttpError, asyncRoute, safeUser, asNumber } from '../lib/http.js';
-import { requireAuth, allowRoles, COOKIE_NAME, hashToken } from '../middleware/auth.js';
+import { requireAuth, optionalAuth, allowRoles, COOKIE_NAME, hashToken } from '../middleware/auth.js';
 import { createSnapTransaction, mapMidtransStatus, verifyMidtransSignature } from '../services/midtrans.js';
 
 const router = express.Router();
@@ -27,6 +27,8 @@ const clearCookieOptions = () => ({ ...cookieOptions(), maxAge: undefined });
 const money = (n) => Math.round(Number(n));
 const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const priceFieldForRole = (role) => ({ DISTRIBUTOR: 'distributorPrice', AFFILIATOR: 'affiliatorPrice', CUSTOMER: 'customerPrice' }[role] || null);
+// Public catalog pricing: guests (and staff browsing the storefront) only ever see the customer price.
+const catalogRole = (req) => (customerRoles.includes(req.user?.role) ? req.user.role : 'CUSTOMER');
 const serializeProduct = (p, role) => {
   const field = priceFieldForRole(role);
   return {
@@ -122,8 +124,9 @@ router.post('/auth/change-password', requireAuth, asyncRoute(async (req, res) =>
   res.json({ message: 'Kata sandi berhasil diperbarui.' });
 }));
 
-// Categories and role-safe catalog.
-router.get('/categories', requireAuth, asyncRoute(async (req, res) => {
+// Categories and role-safe catalog. Public read-only: guests see customer prices only;
+// logged-in distributor/affiliator/customer keep their role price. Cart/orders stay requireAuth.
+router.get('/categories', optionalAuth, asyncRoute(async (req, res) => {
   const categories = await prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } });
   res.json({ data: categories });
 }));
@@ -153,21 +156,21 @@ router.delete('/admin/categories/:id', requireAuth, allowRoles(...staff), asyncR
   res.json({ message: 'Kategori dihapus.' });
 }));
 
-router.get('/products', requireAuth, asyncRoute(async (req, res) => {
+router.get('/products', optionalAuth, asyncRoute(async (req, res) => {
   const { q, category, sort = 'featured', take = '48' } = req.query;
   const where = { status: 'ACTIVE' };
   if (q) where.OR = [{ name: { contains: String(q), mode: 'insensitive' } }, { sku: { contains: String(q), mode: 'insensitive' } }];
   if (category) where.category = { slug: String(category) };
-  const priceSortField = priceFieldForRole(req.user.role) || 'customerPrice';
+  const priceSortField = priceFieldForRole(catalogRole(req));
   const orderBy = sort === 'newest' ? { createdAt: 'desc' } : sort === 'price-low' ? { [priceSortField]: 'asc' } : sort === 'price-high' ? { [priceSortField]: 'desc' } : [{ isFeatured: 'desc' }, { createdAt: 'desc' }];
   const products = await prisma.product.findMany({ where, include: { category: true }, orderBy, take: Math.min(Math.max(Number(take) || 48, 1), 100) });
-  res.json({ data: products.map((p) => serializeProduct(p, req.user.role)) });
+  res.json({ data: products.map((p) => serializeProduct(p, catalogRole(req))) });
 }));
 
-router.get('/products/:id', requireAuth, asyncRoute(async (req, res) => {
+router.get('/products/:id', optionalAuth, asyncRoute(async (req, res) => {
   const product = await prisma.product.findFirst({ where: { OR: [{ id: req.params.id }, { slug: req.params.id }], status: 'ACTIVE' }, include: { category: true } });
   if (!product) throw new HttpError(404, 'Produk tidak ditemukan.');
-  res.json({ data: serializeProduct(product, req.user.role) });
+  res.json({ data: serializeProduct(product, catalogRole(req)) });
 }));
 
 // Cart prices are computed on the server every time; no client-supplied price is accepted.

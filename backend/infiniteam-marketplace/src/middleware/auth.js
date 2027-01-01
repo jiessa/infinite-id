@@ -43,3 +43,19 @@ export function originGuard(req, res, next) {
   }
   next();
 }
+
+// Optional auth for public catalog: a valid session attaches the user (role pricing),
+// otherwise the request continues as a guest (customer pricing). Never rejects.
+export async function optionalAuth(req, res, next) {
+  try {
+    const token = req.cookies?.[COOKIE_NAME];
+    if (token) {
+      const session = await prisma.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
+      if (session && session.expiresAt > new Date() && session.user.isActive) {
+        req.user = session.user;
+        req.sessionId = session.id;
+      }
+    }
+  } catch {}
+  next();
+}

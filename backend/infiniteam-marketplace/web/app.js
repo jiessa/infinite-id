@@ -30,20 +30,19 @@ function showLogin() {
     <main class="login-screen">
       <section class="login-visual">
         <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1500&q=90" alt="Interior bernuansa hangat">
-        <div class="login-brand-overlay"><div class="eyebrow" style="color:#fff">Pilihan untuk setiap ruang</div><h1 class="serif">INFINITEAM</h1><p>Temukan hal baik untuk keseharian.</p></div>
+        <div class="login-brand-overlay"><h1 class="serif">INFINITEAM</h1></div>
       </section>
-      <section class="login-panel"><div class="login-inner">
-        <div class="brand brand-login"><img class="brand-logo brand-logo-login" src="/assets/logo.png" alt="INFINITEAM"><span class="brand-name">INFINITEAM<small>Marketplace multi-role</small></span></div>
-        <div class="eyebrow">Selamat datang kembali</div><h2>Masuk ke akun Anda.</h2>
-        <p class="login-intro">Katalog dan harga akan menyesuaikan dengan jenis akun yang diberikan kepada Anda.</p>
+      <section class="login-panel"><div class="login-inner"><button type="button" class="text-link back-catalog" data-action="home">← Kembali ke katalog</button>
+        <div class="brand brand-login"><img class="brand-logo brand-logo-login" src="/assets/logo.png" alt="INFINITEAM"><span class="brand-name">INFINITEAM</span></div>
+        <h2>Masuk</h2>
         <form id="login-form">
           <div class="form-group"><label for="identity">Email / Username</label><input id="identity" name="identity" required autocomplete="username" placeholder="nama@email.id"></div>
           <div class="form-group"><label for="password">Kata sandi</label><input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan kata sandi"></div>
-          <div class="login-meta"><span>Gunakan akun yang diberikan Customer Service.</span><a href="${csLink()}" target="_blank" rel="noreferrer">Butuh bantuan?</a></div>
+          <div class="login-meta"><span></span><a href="${csLink()}" target="_blank" rel="noreferrer">Butuh bantuan?</a></div>
           <button class="btn" type="submit">Masuk <span>→</span></button>
         </form>
         <div class="login-divider"></div>
-        <div class="login-help">Belum memiliki akun? Hubungi Customer Service untuk pendaftaran.<a class="btn btn-outline" href="${csLink()}" target="_blank" rel="noreferrer">Hubungi CS via WhatsApp ↗</a></div>
+        <div class="login-help">Belum punya akun? Hubungi CS.<a class="btn btn-outline" href="${csLink()}" target="_blank" rel="noreferrer">Hubungi CS via WhatsApp ↗</a></div>
         ${location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? `<div class="demo-access"><p>AKUN DEMO PENGEMBANGAN · Password: <b>Infiniteam#2027</b></p><div class="demo-buttons"><button type="button" data-action="demo-login" data-email="admin@infiniteam.id">Admin</button><button type="button" data-action="demo-login" data-email="cs@infiniteam.id">CS</button><button type="button" data-action="demo-login" data-email="distributor@infiniteam.id">Distributor</button><button type="button" data-action="demo-login" data-email="affiliator@infiniteam.id">Affiliator</button><button type="button" data-action="demo-login" data-email="customer@infiniteam.id">Customer</button></div></div>` : ''}
       </div></section>
     </main>`;
@@ -56,10 +55,10 @@ async function start() {
     const result = await api('/auth/me');
     state.user = result.user;
     await enterApp();
-  } catch { showLogin(); }
+  } catch { state.user = null; await loadStoreData(); renderHome(); }
 }
 async function enterApp() {
-  if (!state.user) return showLogin();
+  if (!state.user) { await loadStoreData(); renderHome(); return; }
   if (state.user.mustChangePassword) return renderChangePassword();
   if (['ADMIN', 'CS'].includes(state.user.role)) {
     state.page = 'admin'; state.adminPage = 'overview'; await renderAdmin();
@@ -68,30 +67,30 @@ async function enterApp() {
   }
 }
 async function loadStoreData() {
-  const [products, categories, cart] = await Promise.all([api('/products'), api('/categories'), api('/cart')]);
+  const [products, categories] = await Promise.all([api('/products'), api('/categories')]);
   state.products = products.data || [];
   state.categories = categories.data || [];
-  state.cart = cart.data || [];
+  state.cart = state.user ? ((await api('/cart').catch(() => ({ data: [] }))).data || []) : [];
 }
 function header() {
   const count = state.cart.reduce((n, item) => n + item.quantity, 0);
-  return `<div class="announcement">PENGALAMAN BELANJA YANG LEBIH PERSONAL · HARGA KHUSUS SESUAI JENIS AKUN</div>
+  return `<div class="announcement">HARGA KHUSUS DISTRIBUTOR & AFFILIATOR SETELAH MASUK</div>
     <header class="site-header"><div class="header-inner">
-      <a class="brand" href="#" data-action="home"><img class="brand-logo" src="/assets/logo.png" alt="INFINITEAM"><span class="brand-name">INFINITEAM<small>Everyday, thoughtfully</small></span></a>
+      <a class="brand" href="#" data-action="home"><img class="brand-logo" src="/assets/logo.png" alt="INFINITEAM"><span class="brand-name">INFINITEAM</span></a>
       <nav class="nav"><a href="#koleksi" data-action="catalog">Semua Produk</a>${state.categories.slice(0, 3).map((c) => `<a href="#" data-action="category" data-slug="${esc(c.slug)}">${esc(c.name)}</a>`).join('')}</nav>
-      <div class="header-actions"><button class="icon-btn" data-action="catalog">⌕ <span>Cari</span></button><button class="icon-btn" data-action="account">♙ <span>Akun</span></button><button class="icon-btn" data-action="cart">♧ <span>Tas</span></button><span class="cart-count">${count}</span></div>
-    </div></header><div class="role-note"><span>Masuk sebagai <b>${esc(state.user.name)}</b> · ${roleName(state.user.role)}</span><span>Harga khusus akun Anda</span></div>`;
+      <div class="header-actions"><button class="icon-btn" data-action="catalog">⌕ <span>Cari</span></button>${state.user ? '<button class="icon-btn" data-action="account">♙ <span>Akun</span></button>' : '<button class="btn btn-small btn-login" data-action="login">Masuk</button>'}<button class="icon-btn" data-action="cart">♧ <span>Tas</span></button><span class="cart-count">${count}</span></div>
+    </div></header>${state.user ? `<div class="role-note"><span>Masuk sebagai <b>${esc(state.user.name)}</b> · ${roleName(state.user.role)}</span><span>Harga khusus akun Anda</span></div>` : '<div class="role-note"><span>Harga customer</span><span>Distributor &amp; affiliator masuk untuk harga khusus</span></div>'}`;
 }
 function footer() {
   return `<footer class="site-footer"><div class="shell"><div class="footer-grid">
-    <div class="footer-brand"><a class="brand" href="#" data-action="home"><img class="brand-logo" src="/assets/logo.png" alt="INFINITEAM"><span class="brand-name">INFINITEAM<small>Everyday, thoughtfully</small></span></a><p class="serif">Hal-hal baik untuk menemani keseharian.</p><span class="eyebrow">Dibuat untuk hidup yang lebih nyaman.</span></div>
+    <div class="footer-brand"><a class="brand" href="#" data-action="home"><img class="brand-logo" src="/assets/logo.png" alt="INFINITEAM"><span class="brand-name">INFINITEAM</span></a></div>
     <div class="footer-col"><h4>Jelajahi</h4><a href="#" data-action="catalog">Semua Produk</a>${state.categories.map((c) => `<a href="#" data-action="category" data-slug="${esc(c.slug)}">${esc(c.name)}</a>`).join('')}</div>
     <div class="footer-col"><h4>Akun Saya</h4><a href="#" data-action="orders">Riwayat Pesanan</a><a href="#" data-action="orders">Lacak Pesanan</a><a href="#" data-action="account">Profil Saya</a></div>
     <div class="footer-col"><h4>Bantuan</h4><p>Senin – Sabtu<br>08.00 – 17.00 WIB</p><p>Customer Service<br>cs@infiniteam.id</p><a href="${csLink()}" target="_blank" rel="noreferrer">WhatsApp Customer Service ↗</a></div>
-  </div><div class="footer-bottom"><span>© ${new Date().getFullYear()} Infiniteam.id.</span><span>Marketplace multi-role · Asia/Jakarta</span></div></div></footer>`;
+  </div><div class="footer-bottom"><span>© ${new Date().getFullYear()} Infiniteam.id.</span><span>Asia/Jakarta</span></div></div></footer>`;
 }
 function productCard(p) {
-  return `<article class="product-card"><div class="product-image" data-action="detail" data-id="${p.id}"><img loading="lazy" src="${esc(p.imageUrl || imgFallback)}" alt="${esc(p.name)}" onerror="this.src='${imgFallback}'">${p.isFeatured ? '<span class="product-flag">Pilihan</span>' : ''}<button class="quick-add" data-action="add-cart" data-id="${p.id}" ${p.stock < 1 ? 'disabled' : ''}>${p.stock < 1 ? 'Stok habis' : '+ Tambahkan ke tas'}</button></div><div class="product-info"><div class="product-info-top"><h3>${esc(p.name)}</h3><span class="product-price">${money(p.price)}</span></div><div class="product-meta">${esc(p.category?.name || 'Koleksi Infiniteam')} · ${p.stock > 0 ? `Tersedia ${p.stock}` : 'Stok habis'}</div></div></article>`;
+  return `<article class="product-card"><div class="product-image" data-action="detail" data-id="${p.id}"><img loading="lazy" src="${esc(p.imageUrl || imgFallback)}" alt="${esc(p.name)}" onerror="this.src='${imgFallback}'">${p.isFeatured ? '<span class="product-flag">Pilihan</span>' : ''}<button class="quick-add" data-action="add-cart" data-id="${p.id}" ${p.stock < 1 ? 'disabled' : ''}>${p.stock < 1 ? 'Stok habis' : '+ Tambahkan ke tas'}</button></div><div class="product-info"><div class="product-info-top"><h3>${esc(p.name)}</h3><span class="product-price">${money(p.price)}</span></div><div class="product-meta">${esc(p.category?.name || 'Katalog')} · ${p.stock > 0 ? `Tersedia ${p.stock}` : 'Stok habis'}</div></div></article>`;
 }
 function productSection(title, eyebrow, products, action = true) {
   return `<section class="section"><div class="shell"><div class="section-head"><div><div class="eyebrow">${eyebrow}</div><h2 class="serif">${title}</h2></div>${action ? '<a href="#koleksi" class="text-link" data-action="catalog">Jelajahi semua produk ↗</a>' : ''}</div><div class="product-grid">${products.length ? products.map(productCard).join('') : '<div class="empty">Produk akan ditampilkan di sini.</div>'}</div></div></section>`;
@@ -102,13 +101,12 @@ function renderHome() {
   const newest = [...state.products].slice(0, 4);
   const categories = state.categories.slice(0, 3);
   $('#app').innerHTML = `${header()}<main>
-    <section class="hero shell"><div class="hero-frame"><div class="hero-copy"><div class="eyebrow">A thoughtful way of living</div><h1 class="serif">Ritual kecil, hidup lebih berarti.</h1><p>Temukan pilihan produk untuk menemani keseharian, menghadirkan rasa nyaman di setiap ruang dan rutinitas.</p><button class="btn" data-action="catalog">Jelajahi koleksi <span>→</span></button></div><div class="hero-media"><img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1500&q=90" alt="Ruang dengan nuansa natural"><span class="hero-tag">Curated for everyday living</span></div></div></section>
-    ${productSection('Trending Now.', 'Pilihan yang sedang diminati', featured.length ? featured : state.products.slice(0, 4))}
-    <section class="shell"><div class="story"><div class="story-image"><img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1400&q=85" alt="Detail interior dan produk natural"></div><div class="story-copy"><div class="eyebrow">The Infiniteam journal</div><h2 class="serif">Ruang yang baik dimulai dari hal sederhana.</h2><p>Kami percaya pilihan yang tepat tidak harus berlebihan. Temukan produk pilihan yang mengutamakan fungsi, kenyamanan, dan karakter.</p><button class="text-link" data-action="catalog">Kenali koleksi kami ↗</button></div></div></section>
-    <section class="section"><div class="shell"><div class="section-head"><div><div class="eyebrow">Explore by mood</div><h2 class="serif">Temukan kategorinya.</h2></div></div><div class="category-grid">${categories.map((c, i) => `<a class="category-tile" href="#" data-action="category" data-slug="${esc(c.slug)}"><img src="${esc(c.imageUrl || state.products.find(p => p.category?.id === c.id)?.imageUrl || imgFallback)}" alt="${esc(c.name)}"><span class="category-name">${esc(c.name)}</span></a>`).join('')}</div></div></section>
-    ${productSection('New Arrivals.', 'Baru hadir di Infiniteam', newest)}
-    <div class="shell"><div class="benefit-strip"><div class="benefit">Pilihan produk terkurasi</div><div class="benefit">Pembayaran aman dan terverifikasi</div><div class="benefit">Dukungan pelanggan</div></div></div>
-    ${productSection('Best in Categories.', 'Temukan pilihan untuk Anda', state.products.slice(2, 6))}
+    <section class="hero shell"><div class="hero-frame"><div class="hero-copy"><h1 class="serif">Produk INFINITEAM</h1><p>Lihat katalog dan harga customer. Distributor dan affiliator masuk untuk harga khusus.</p><button class="btn" data-action="catalog">Lihat produk <span>→</span></button></div><div class="hero-media"><img class="hero-logo" src="/assets/logo.png" alt="INFINITEAM"></div></div></section>
+    ${productSection('Produk pilihan', '', featured.length ? featured : state.products.slice(0, 4))}
+    <section class="section"><div class="shell"><div class="section-head"><div><h2 class="serif">Kategori</h2></div></div><div class="category-grid">${categories.map((c, i) => `<a class="category-tile" href="#" data-action="category" data-slug="${esc(c.slug)}"><img src="${esc(c.imageUrl || state.products.find(p => p.category?.id === c.id)?.imageUrl || imgFallback)}" alt="${esc(c.name)}"><span class="category-name">${esc(c.name)}</span></a>`).join('')}</div></div></section>
+    ${productSection('Produk terbaru', '', newest)}
+    <div class="shell"><div class="benefit-strip"><div class="benefit">Pembayaran Midtrans / transfer</div><div class="benefit">Pengiriman dengan resi</div><div class="benefit">Bantuan CS via WhatsApp</div></div></div>
+    ${productSection('Lainnya', '', state.products.slice(2, 6))}
   </main>${footer()}`;
 }
 async function renderCatalog() {
@@ -119,7 +117,7 @@ async function renderCatalog() {
   if (state.sort) query.set('sort', state.sort);
   const [products] = await Promise.all([api(`/products?${query.toString()}`)]);
   state.products = products.data || [];
-  $('#app').innerHTML = `${header()}<main class="shell page-content"><div class="page-title"><div><div class="eyebrow">Koleksi Infiniteam</div><h1 class="serif">Semua produk.</h1></div><p class="muted">Harga ditampilkan sesuai akun ${roleName(state.user.role)}.</p></div>
+  $('#app').innerHTML = `${header()}<main class="shell page-content"><div class="page-title"><div><div class="eyebrow">Koleksi Infiniteam</div><h1 class="serif">Semua produk</h1></div><p class="muted">${state.user ? `Harga akun ${roleName(state.user.role)}.` : 'Harga customer.'}</p></div>
     <div class="catalog-tools"><input class="field" id="catalog-search" placeholder="Cari produk atau SKU..." value="${esc(state.search)}"><select id="catalog-category"><option value="">Semua kategori</option>${state.categories.map((c) => `<option value="${esc(c.slug)}" ${state.category === c.slug ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><select id="catalog-sort"><option value="featured" ${state.sort === 'featured' ? 'selected' : ''}>Pilihan</option><option value="newest" ${state.sort === 'newest' ? 'selected' : ''}>Terbaru</option><option value="price-low" ${state.sort === 'price-low' ? 'selected' : ''}>Harga terendah</option><option value="price-high" ${state.sort === 'price-high' ? 'selected' : ''}>Harga tertinggi</option></select></div>
     <div class="product-grid">${state.products.length ? state.products.map(productCard).join('') : '<div class="empty">Produk tidak ditemukan.</div>'}</div></main>${footer()}`;
 }
@@ -333,7 +331,11 @@ document.addEventListener('click', async (event) => {
       state.user = result.user; await enterApp(); return;
     }
     if (action === 'logout') {
-      await api('/auth/logout', { method: 'POST' }).catch(() => {}); state.user = null; showLogin(); return;
+      await api('/auth/logout', { method: 'POST' }).catch(() => {}); state.user = null; state.cart = []; await loadStoreData(); renderHome(); return;
+    }
+    if (action === 'login') { showLogin(); return; }
+    if (!state.user && ['cart', 'checkout', 'orders', 'account', 'add-cart', 'track-order', 'pay-order', 'cart-qty', 'remove-cart'].includes(action)) {
+      $('#modal-root')?.remove(); toast('Masuk dulu untuk melanjutkan.'); showLogin(); return;
     }
     if (action === 'home') { event.preventDefault(); await loadStoreData(); state.page = 'home'; renderHome(); return; }
     if (action === 'catalog') { event.preventDefault(); state.page = 'catalog'; await renderCatalog(); return; }
